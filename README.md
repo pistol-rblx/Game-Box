@@ -4,8 +4,7 @@ A collection of 22 browser games in a single HTML file ([Pistol, @pistol_rblx](h
 
 ## How to play
 
-1. Click **Code → Download ZIP** and unzip it.
-2. Open the latest version in your web browser.
+Go to the website pistol-rblx.github.io/Game-Box/Game_Box_(version)
 
 ## Spike Hopper
 
