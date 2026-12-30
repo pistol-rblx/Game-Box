@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Box</title>
+<style>body{background:#17153b;color:#fff;font-family:system-ui;text-align:center;padding-top:40vh}a{color:#ffd23f}</style>
+</head>
+<body>
+<p>Loading the latest Game Box…</p>
+<p><a id="link" href="Game_Box_1.12.html">Tap here if nothing happens</a></p>
+<script>
+// Finds the highest-numbered Game_Box_X.Y.html in the repository.
+const FALLBACK = "Game_Box_1.12.html";
+const owner = location.hostname.split(".")[0];
+const repo = location.pathname.split("/")[1] || "Game-Box";
+const go = file => location.replace(file + location.hash);
+
+fetch(`https://api.github.com/repos/${owner}/${repo}/contents/`)
+  .then(r => r.ok ? r.json() : Promise.reject())
+  .then(files => {
+    const versions = files
+      .map(f => f.name.match(/^Game_Box_(\d+)\.(\d+)\.html$/))
+      .filter(Boolean)
+      .sort((a, b) => b[1] - a[1] || b[2] - a[2]); // 1.12 is newer than 1.9
+    go(versions.length ? versions[0][0] : FALLBACK);
+  })
+  .catch(() => go(FALLBACK));
+</script>
+</body>
+</html>
