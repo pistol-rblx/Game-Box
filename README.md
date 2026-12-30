@@ -4,7 +4,7 @@ A collection of 22 browser games in a single HTML file ([Pistol, @pistol_rblx](h
 
 ## How to play
 
-Click [here](pistol-rblx.github.io/Game-Box) to play!
+Click [here](https://pistol-rblx.github.io/Game-Box) to play!
 
 ## Spike Hopper
 
