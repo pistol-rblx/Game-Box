@@ -177,9 +177,9 @@ function frame(t,id){if(id!==run)return;const d=Math.min((t-last)/1000,.033)||0;
  c.clearRect(-ox,-oy,VW,VH);c.save();if(!g.wide&&!g.full){c.strokeStyle="#6c63c7";c.strokeRect(0,0,360,540);c.beginPath();c.rect(0,0,360,540);c.clip()}shake*=.9;c.translate(rnd(-shake,shake),rnd(-shake,shake));g.draw();
  parts=parts.filter(p=>(p.l-=d)>0);for(const p of parts){p.vy+=500*d;p.x+=p.vx*d;p.y+=p.vy*d;box(p.x,p.y,5,5,p.col)}c.restore();
  if(flash>0){box(-ox,-oy,VW,VH,`rgba(255,80,120,${flash})`);flash-=d*1.5}
- const cx=VW/2-ox;text((g.lv?"Level ":"Score ")+score,60-ox,28);text("Best "+best(),VW-ox-60,28);
+ const cx=VW/2-ox;const fly=g===games["Flight Sim"];if(fly&&s.mode)box(10-ox,6,122,s.mode=="rings"?84:32,"#0008");if(!fly)text((g.lv?"Level ":"Score ")+score,60-ox,28);else if(s.mode=="rings"){text("Time "+Math.max(0,Math.ceil(s.left)),70-ox,28);text("Misses "+s.miss+"/3",70-ox,54);text("Score "+score,70-ox,80)}else if(s.mode=="free")text((s.dist/1000).toFixed(1)+" km",70-ox,28);text("Best "+best(),VW-ox-60,28);
  if(!over&&score==0&&!g.quiet)text(g.help,cx,300,18);
- if(over){box(-ox,190,VW,150,"#000c");text("Game over: "+score,cx,250,32);text("Tap to play again",cx,300)}
+ if(over){box(-ox,190,VW,150,"#000c");text(!fly?"Game over: "+score:s.mode=="free"?"You flew "+(s.dist/1000).toFixed(1)+" km":s.left<=0?"Time up! Score: "+score:"Time left: "+Math.ceil(s.left)+" s",cx,250,fly?26:32);text("Tap to play again",cx,300)}
  if(kb){dot(cur.x,cur.y,9,"#000a");dot(cur.x,cur.y,5,"#fff")}
  requestAnimationFrame(n=>frame(n,id))}
 let kb=false,held=false,cur={x:180,y:270};
@@ -364,6 +364,19 @@ float cloud(vec3 p){vec2 q=p.xz*.0016+vec2(T*.006,0);float d=fbm(q+p.y*.002,5)-m
 vec3 sky(vec3 d){float s=max(dot(d,SUN),0.);vec3 c=mix(vec3(.72,.82,.92),vec3(.18,.38,.72),pow(max(d.y,0.),.5));return c+vec3(1.,.8,.5)*(smoothstep(.9993,.9997,s)*3.+pow(s,900.)*2.+pow(s,60.)*.5+pow(s,8.)*.22);}
 vec4 clouds(vec3 o,vec3 d,float far){vec4 a=vec4(0);if(abs(d.y)<.002)return a;float t0=(550.-o.y)/d.y,t1=(800.-o.y)/d.y,s=max(min(t0,t1),0.),e=min(min(max(t0,t1),far),9000.);if(e<=s)return a;float dt=(e-s)/14.;for(int i=0;i<14;i++){vec3 p=o+d*(s+dt*(float(i)+.5));float c=cloud(p);if(c>.01){float lit=clamp((c-cloud(p+SUN*70.))*.8+.55,0.,1.);vec3 col=mix(vec3(.5,.57,.68),vec3(1.,.96,.9),lit);float al=c*min(dt*.012,.7)*exp(-(s+dt*float(i))*.00016);a+=vec4(col*al,al)*(1.-a.a);}if(a.a>.97)break;}return a;}
 float shadow(vec3 p){if(K>.5){float r=1.,t=4.;for(int i=0;i<44;i++){vec3 q=p+SUN*t;if(q.y>380.)break;r=min(r,(q.y-H(q.xz,3))*5./t+.12);if(r<0.)break;t+=4.+t*.07;}return smoothstep(0.,1.,r);}float r=1.,t=6.;for(int i=0;i<22;i++){vec3 q=p+SUN*t;float h=q.y-H(q.xz,4);r=min(r,8.*h/t);if(r<.02||q.y>820.)break;t+=clamp(h,8.,90.);}float k=(660.-p.y)/SUN.y;return clamp(r,0.,1.)*(1.-.55*cloud(p+SUN*k));}
+vec3 treeAt(float i,float j){float z=(i+.5)*11.+(h2(vec2(i,j+7.))-.5)*3.,w=30.+28.*pow(sin(z*.0065),2.);return vec3(cx(z)+(h2(vec2(i,j))*2.-1.)*(w-6.),9.+6.*h2(vec2(j+3.,i)),z);}
+// nearest hit on a cone or trunk: apex height ya, height hh, base slope k (k=0 is a cylinder of radius r)
+void part(vec3 o,vec3 d,float ya,float hh,float k,float r,float m,inout float best,inout vec4 res){vec3 q=o-vec3(0,ya,0);float k2=k*k,a=dot(d.xz,d.xz)-k2*d.y*d.y,b=dot(q.xz,d.xz)-k2*q.y*d.y,c=dot(q.xz,q.xz)-k2*q.y*q.y-r*r,h=b*b-a*c;if(h<0.||abs(a)<1e-5)return;h=sqrt(h);
+ for(int s=0;s<2;s++){float t=(-b+(s==0?-h:h))/a,y=q.y+d.y*t;if(t>0.&&t<best&&y<0.&&y>-hh){best=t;vec2 x=q.xz+d.xz*t;res=vec4(normalize(vec3(x.x,-k2*y,x.y)),m);return;}}}
+float treeHit(vec3 o,vec3 d,float lim,out vec4 res){float best=lim,dir=d.z<0.?-1.:1.,i=floor(o.z/11.);res=vec4(0);
+ for(int c=0;c<130;c++){float z0=(i+(dir>0.?0.:1.))*11.,enter=c==0?0.:(z0-o.z)/(abs(d.z)<1e-4?1e-4:d.z);if(enter>best)break;
+  float exit=enter+11./max(abs(d.z),1e-4),ya=o.y+d.y*enter,yb=o.y+d.y*min(exit,best);
+  if(min(ya,yb)<20.&&max(ya,yb)>3.){for(int j=0;j<3;j++){vec3 b=treeAt(i,float(j));float s=b.y,r=s*.27;vec3 q=o-vec3(b.x,4.,b.z);
+    vec2 v=q.xz-d.xz*(dot(q.xz,d.xz)/max(dot(d.xz,d.xz),1e-5));if(dot(v,v)>r*r)continue;
+    part(q,d,s*.66,s*.48,r/(s*.48),0.,1.,best,res);part(q,d,s*.84,s*.42,r*.8/(s*.42),0.,1.,best,res);part(q,d,s,s*.36,r*.58/(s*.36),0.,1.,best,res);part(q,d,s*.25,s*.25,0.,s*.045,2.,best,res);}
+   if(res.w>0.)break;}
+  i+=dir;}
+ return best;}
 void main(){vec2 uv=(gl_FragCoord.xy*2.-R)/min(R.x,R.y);vec3 d=M*normalize(vec3(uv,1.5));float t=2.,far=7000.,prev=t;bool hit=false;
 for(int i=0;i<230;i++){if(K<.5&&i>=180)break;vec3 p=P+d*t;float h=p.y-max(H(p.xz,5),0.);if(h<t*.002*(1.-K)){hit=true;break;}prev=t;t+=max(h*mix(.45,.2,K),t*mix(.006,.004,K)+K*.6);if(t>far||(d.y>0.&&p.y>850.))break;}
 vec3 col=sky(d);
@@ -372,9 +385,14 @@ if(hit){float a=prev,b=t;for(int i=0;i<9;i++){float m=(a+b)*.5;vec3 p=P+d*m;if(p
  else{float e=max(t*.004,1.);int o=t<250.?6:(t<900.?5:4);vec3 n=normalize(vec3(H(p.xz-vec2(e,0),o)-H(p.xz+vec2(e,0),o),2.*e,H(p.xz-vec2(0,e),o)-H(p.xz+vec2(0,e),o)));float far1=exp(-t*.003),v=mix(.5,fbm(p.xz*.03,4),far1);
   vec3 alb=mix(vec3(.07,.15,.04),vec3(.22,.27,.08),v);alb*=.75+.5*mix(.5,n2(p.xz*.25),exp(-t*.012));alb=mix(alb,vec3(.23,.19,.16)*(.7+v*.6),smoothstep(.82,.66,n.y));alb=mix(vec3(.55,.46,.3),alb,smoothstep(1.,8.,g));alb=mix(alb,vec3(.9,.92,.95),smoothstep(230.,280.,g+v*80.)*smoothstep(.6,.8,n.y));
   if(K>.5){float band=mix(.5,n2(vec2(g*.09,v*3.)),exp(-t*.0018));alb=mix(mix(vec3(.3,.11,.05),vec3(.55,.32,.16),band),vec3(.45,.36,.22),smoothstep(12.,3.,g));vec2 w=vec2((p.x+p.z)*.09,p.y*.16);float fade=exp(-t*.007),rk=fbm(w,t<200.?4:2);alb*=mix(1.,.5+rk,fade);n=normalize(n+vec3(rk-fbm(w+vec2(.3,0),4),fbm(w+vec2(0,.3),4)-rk,0)*fade*1.6*(1.-n.y));}
+  if(K>.5)alb=mix(alb,vec3(.09,.19,.08),smoothstep(500.,1100.,t)*(1.-smoothstep(8.,16.,g)));
   col=alb*(vec3(1.5,1.3,1.05)*(1.+K*.25)*max(dot(n,SUN),0.)*shadow(p+n*2.)+vec3(.3,.4,.55)*(.5+.5*n.y)+K*vec3(.75,.66,.66)*(.55+.45*max(dot(n,normalize(vec3(.3,.8,-.5))),0.))*(.72+.28*smoothstep(0.,220.,p.y)));}
  col*=craft(p);
+ if(K>.5&&g<12.){float i=floor(p.z/11.);for(int j=0;j<3;j++){vec3 b=treeAt(i,float(j));col*=.55+.45*smoothstep(1.,b.y*.36,length(p.xz-b.xz));}}
  col=mix(col,sky(normalize(vec3(d.x,.02,d.z))),1.-exp(-t*.00028));}
+if(K>.5){vec4 tr;float lim=min(hit?t:1400.,1400.),tt=treeHit(P,d,lim,tr);if(tr.w>0.){vec3 p=P+d*tt,n=tr.xyz,alb=tr.w>1.5?vec3(.2,.11,.05):vec3(.07,.24,.08)*(.75+.5*mix(.5,n2(p.xz*1.3+p.y),exp(-tt*.008)));
+  vec3 tc=alb*(vec3(1.6,1.35,1.05)*max(dot(n,SUN),0.)*(tt<300.?shadow(p+n):.6)+vec3(.55,.68,.8)*(.6+.4*n.y))*(.55+.45*smoothstep(4.,15.,p.y))*craft(p);
+  tc=mix(tc,sky(normalize(vec3(d.x,.02,d.z))),1.-exp(-tt*.00028));col=mix(tc,col,smoothstep(1200.,1400.,tt));t=tt;hit=true;}}
 vec4 c=clouds(P,d,hit?t:far*2.);col=col*(1.-c.a)+c.rgb;col+=vec3(1.,.65,.35)*pow(max(dot(d,SUN),0.),5.)*.16*(1.-exp(-(hit?t:3000.)*.0012));col=pow(col*1.1/(1.+col*.18),vec3(.92));col*=1.-.12*dot(uv*.5,uv*.5);gl_FragColor=vec4(col,1);}`;
 let GL,glc,loc={},quality=900,main,post,fbo,tex,pxl;
 const PS=`precision mediump float;uniform sampler2D S;uniform vec2 px;
@@ -429,7 +447,7 @@ games["Flight Sim"]={col:"#6ec6ff",full:true,quiet:true,help:"Drag to fly",how:[
   const cx3=dot3(dv,r),cz=dot3(dv,f);if(s.mode=="rings"&&(cz<0||Math.abs(cx3/cz*1.5*S)>VW/2))text(cx3<0?"◀ RING":"RING ▶",cx3<0?50:VW-50,VH/2,18);
   drawPlane(s);
   if(!s.mode){[["Rings","Timed, 3 misses"],["Canyon Run","Squeeze through tight gaps"]].forEach(([a,b],i)=>{const y=VH*.35+i*84;box(VW/2-130,y-34,260,68,"#000b");text(a,VW/2,y-4,22);text(b,VW/2,y+22,13)});return}
-  if(s.mode=="free")text("Canyon Run · "+(s.dist/1000).toFixed(1)+" km",VW/2,54,16);else{text("Time "+Math.ceil(s.left)+"   Misses "+s.miss+"/3",VW/2,54,16);text(Math.round(Math.hypot(...dv))+" m",VW/2,76,14)}if(s.spd<70)text("STALL! Nose down",VW/2,110,22);
+  if(s.mode=="rings"){text(Math.round(Math.hypot(...dv))+" m",VW/2,76,14)}if(s.spd<70)text("STALL! Nose down",VW/2,110,22);
   text("SPD "+Math.round(s.spd*3.6)+" km/h",80,VH-44,15);text("ALT "+Math.round(s.py)+" m",80,VH-22,15);
   box(VW-62,VH-165,50,62,"#0007");box(VW-62,VH-95,50,62,"#0007");text("▲",VW-37,VH-126);text("▼",VW-37,VH-56);text("PWR "+Math.round(s.thr*100)+"%",VW-48,VH-12,13);
   if(s.wait>0){text(String(Math.ceil(s.wait)),VW/2,VH*.3,64);text("Get ready!",VW/2,VH*.3+36,18)}
