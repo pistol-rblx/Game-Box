@@ -16,14 +16,12 @@ The main game is a rhythm platformer inspired by Geometry Dash:
 - Import and export, including Geometry Dash level import
 - Speed portals up to speed 5
 
-## All games
-
-Spike Hopper, Flight Sim, Hoops, Wing Flap, Snake, Brick Breaker, Star Tap, Mole Bop, Nuts & Bolts, Water Sort, Paint Path, Line Fill, Number Slide, Box It In, Block Drop, Car Escape, Number Merge, Stack Up, Memory Match, Mini Golf, Echo Pads and Carpool Rush.
-
 ## Flight Sim modes
 
 - **Rings:** fly through rings against the clock.
 - **Canyon Run:** steer through tight canyon gaps.
+- **Free Fly:** fly endlessly through terrai.
+- **Space Run:** fly out of the way of asteroids in space.
 
 ## License
 
